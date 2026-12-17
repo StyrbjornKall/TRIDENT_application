@@ -258,6 +258,13 @@ def print_trident2_predict_page():
                 else:
                     st.write(screen_df.head())
 
+                st.markdown(
+                    download_button(results, 'TRIDENT2_prediction_results.csv', 'Download results (.csv)', pickle_it=False)
+                    + " "
+                    + download_button(to_xlsx_bytes(results), 'TRIDENT2_prediction_results.xlsx', 'Download results (.xlsx)', pickle_it=False),
+                    unsafe_allow_html=True,
+                    )
+
                 payloads = results.attrs.get('reliability_payloads', {})
                 if len(results) == 1 and payloads:
                     with st.expander("Prediction reliability details"):
@@ -270,18 +277,6 @@ def print_trident2_predict_page():
                             shares and experimental reference values are in the downloaded file."""
                         )
                         st.markdown(build_card_html(next(iter(payloads.values()))), unsafe_allow_html=True)
-
-                download_col1, download_col2 = st.columns(2)
-                with download_col1:
-                    st.markdown(
-                        download_button(results, 'TRIDENT2_prediction_results.csv', 'Download results (.csv)', pickle_it=False),
-                        unsafe_allow_html=True,
-                    )
-                with download_col2:
-                    st.markdown(
-                        download_button(to_xlsx_bytes(results), 'TRIDENT2_prediction_results.xlsx', 'Download results (.xlsx)', pickle_it=False),
-                        unsafe_allow_html=True,
-                    )
 
     st.markdown(
         """

@@ -48,6 +48,9 @@ EXPERIMENTAL_COLOR = "#5E81AC"  # app primary (Nord blue)
 
 # Optional override of the data folder; else the package cache / TRIDENT_2_RELIABILITY_DATA.
 RELIABILITY_DATA_DIR = os.environ.get("TRIDENT2_RELIABILITY_DIR") or None
+# Pre-build the search pools at load (~50 s, ~0.8 GB per regime; fast first query; the deployment default). Set
+# TRIDENT2_RELIABILITY_WARM=0 for local dev: loading is then quick and each pool is built lazily on first use.
+RELIABILITY_WARM = os.environ.get("TRIDENT2_RELIABILITY_WARM", "1").strip().lower() not in ("0", "false", "no")
 
 
 @st.cache_resource(show_spinner="Loading prediction-reliability index into memory (this can take a moment)...")
@@ -56,7 +59,7 @@ def load_reliability_service() -> Optional["ReliabilityService"]:
     if ReliabilityService is None:
         return None
     try:
-        return ReliabilityService.load(RELIABILITY_DATA_DIR)
+        return ReliabilityService.load(RELIABILITY_DATA_DIR, warm=RELIABILITY_WARM)
     except Exception as exc:
         logger.error(f"Could not load reliability service: {exc}")
         return None
@@ -172,7 +175,8 @@ def assess_reliability(
         logger.error(f"Reliability assessment failed: {exc}")
         return out, payloads
 
-    for idx, payload in zip(valid_index, results):
+    for idx, smi, payload in zip(valid_index, smiles, results):
+        payload.update(smiles=smi, species=species, effect=effect)  # context for the card title
         payloads[idx] = payload
         for k, v in _row_from_payload(payload).items():
             out.at[idx, k] = v
@@ -247,22 +251,24 @@ def _endpoint_block_html(en: dict, payload: dict) -> str:
     ]
     if en.get("experimental_data"):
         h.append(_pill("Experimental data available", EXPERIMENTAL_COLOR, "margin-left:6px"))
-    h.append("<span style='font-weight:bold'>Prediction reliability: </span>" + _pill(level, BADGE_COLORS.get(level, NOT_AVAILABLE_COLOR)).replace("<span ", f"<span title='{_e(_level_definition(level, payload))}' ", 1))
-    rep_ = en.get("reported")
-    if rep_ and rep_.get("value_log10") is not None:
-        n = int(rep_["n_measurements"])
-        h.append(f"<span style='{muted};margin-left:12px'>reported: {10 ** float(rep_['value_log10']):.3g} {_e(rep_['unit'])} "
-                 f"({'median of ' if n != 1 else ''}{n} measurement{'s' if n != 1 else ''})</span>")
-
-    exact = en.get("exact_match")
-    if en.get("experimental_data") and exact:
-        n = exact.get("n_measurements")
-        txt = f"Experimental data: the model reproduces the experimental median within {_fold(exact['train_error_log10'])}"
-        txt += "." if n is None else f" ({int(n)} measurement{'s' if int(n) != 1 else ''})."
+    h.append("<span style='margin-left:6px'>Prediction reliability: </span>" + _pill(level, BADGE_COLORS.get(level, NOT_AVAILABLE_COLOR)).replace("<span ", f"<span title='{_e(_level_definition(level, payload))}' ", 1))
+    if en.get("experimental_data"):
+        parts = []
+        rep_ = en.get("reported")
+        exact = en.get("exact_match") or {}
+        n = exact.get("n_measurements") if exact.get("n_measurements") is not None else (rep_ or {}).get("n_measurements")
+        n_txt = "" if n is None else f"{int(n)} measurement{'s' if int(n) != 1 else ''}"
+        if rep_ and rep_.get("value_log10") is not None:
+            parts.append(f"<b>Experimental data:</b> reported {10 ** float(rep_['value_log10']):.3g} {_e(rep_['unit'])} "
+                         f"({'median of ' if n is not None and int(n) != 1 else ''}{n_txt}).")
+        else:
+            parts.append(f"<b>Experimental data:</b> this combination is in the training data but is proprietary and can't be shown{f' ({n_txt})' if n_txt else ''}.")
+        if not _missing(exact.get("train_error_log10")):
+            parts.append(f"The model reproduces the experimental median within {_fold(exact['train_error_log10'])}.")
         if not _missing(exact.get("error_log10")):
-            txt += f" When this combination was held out in validation, the model's error was {_fold(exact['error_log10'])}."
-        txt += " The reliability is based on held-out errors, so it is conservative for combinations in the training data."
-        h.append(f"<div style='{muted};margin-top:4px'>{txt}</div>")
+            parts.append(f"When this combination was held out in validation, the model's error was {_fold(exact['error_log10'])}.")
+        parts.append("The reliability is based on held-out errors, so it is conservative for combinations in the training data.")
+        h.append(f"<div style='{muted};font-size:14px;margin-top:6px'>{' '.join(parts)}</div>")
     if en.get("check_source"):
         h.append("<div style='background:#EBCB8B33;border-left:3px solid #D08770;padding:4px 8px;margin-top:6px;font-size:12px'>"
                  "<b>Check the source:</b> compared with the experimental data this prediction is accurate, but the reliability "
@@ -282,8 +288,8 @@ def build_card_html(payload: dict) -> str:
     """Reliability card for one prediction, built from a package card payload (``df.attrs["reliability_payloads"]``)."""
     h = [f"<div style='font-family:Inter,sans-serif;max-width:760px;border:1px solid {_CARD_BORDER};border-radius:6px;"
          f"padding:12px 16px;margin:10px 0;color:{_CARD_INK};background:#fff'>",
-         f"<div style='font-size:15px;font-weight:700'>{_e(payload['title'])}</div>",
-         f"<div style='color:{_CARD_MUTED};font-size:12px;margin-bottom:8px'>{_e(payload.get('subtitle', ''))}</div>"]
+         f"<div style='font-size:15px;font-weight:700'>Prediction reliability for: {_e(payload.get('smiles', payload.get('title', ''))[:60])} | {_e(payload.get('species', ''))} | {_e(payload.get('effect', ''))}</div>",
+        ]
     h += [_endpoint_block_html(en, payload) for en in payload["endpoints"]]
     h.append("</div>")
     return "".join(h)
