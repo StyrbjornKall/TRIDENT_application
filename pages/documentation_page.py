@@ -35,6 +35,18 @@ def print_doc_page():
         <small><b>TRIDENT-2 model architecture | </b> Chemical structure, species taxid, effect, administration route, organism lifestage, exposure duration, and concentration unit are combined and passed through the model to jointly predict EC50, EC10, NOEC, and LOEC.</small>
         </div>
 
+        ## Prediction reliability
+        Each TRIDENT-2 prediction is accompanied by a prediction reliability (High, Moderate, Low,
+        or No estimate) for every endpoint. It is derived from how well the model reproduced
+        measurements for the most similar chemicals, effects and species in the training data
+        during cross-validation (similarity is measured in the model's CLS-embedding space).
+        High means that at least 80% of comparable validation predictions were within 5x of the
+        measured value, Low that fewer than 50% were. The levels are descriptive, not calibrated
+        probabilities. Reliability depends on the chemical, effect and species only, and is not
+        estimated for species without training data. The downloaded CSV/XLSX file contains the
+        reliability score, validation shares, and the experimental reference values from the
+        training data. Package: https://github.com/StyrbjornKall/TRIDENT_2_reliability.
+
         ''', unsafe_allow_html=True)
 
         st.title('TRIDENT-1')

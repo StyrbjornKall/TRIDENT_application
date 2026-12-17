@@ -114,6 +114,16 @@ https://github.com/StyrbjornKall/TRIDENT. Two model generations are served side 
   lifestage, unit, duration, both training-observation counts) → all four `"{EP} log10({unit})"` columns
   → all four `"{EP} ({unit})"` columns (`10**x`). Preserve this ordering if extending. Model output is
   assumed log10 in the user-selected unit.
+- **Prediction reliability**: `src/trident2/reliability.py` wraps the `TRIDENT_2_reliability` package (git dependency
+  pinned to a tag in `pyproject.toml`; the tag's index must match the served model, final model `cn510alz` epoch 70 —
+  bump both together). `predict_toxicity(with_reliability=True)` takes the CLS embeddings from `predict()` and appends
+  reliability columns **after** the linear columns (4 badge columns `"{EP} reliability"` + detail columns; card payloads in
+  `df.attrs["reliability_payloads"]`). The page shows only badges (+ HTML card for a single SMILES) and puts all columns in the
+  CSV/XLSX downloads. Species with 0 training obs get "Not available" (the package forbids unseen-species estimates).
+  Data (~330 MB fp16) is baked into the Docker image via `python -m trident_2_reliability fetch`
+  (`TRIDENT_2_RELIABILITY_DATA`); locally it downloads to `~/.cache/trident_2_reliability/`. Loaded once via
+  `st.cache_resource` with `warm=True` (~3 GB peak RSS together with the model, ~50 s load) — check the Serve memory limit.
+  If the package/data fail to load, predictions still work without reliability. The Dockerfile needs `git` for the dependency.
 - Explicit scope decision: **no** CLS-embedding / PCA / UMAP / training-data-lookup features for
   TRIDENT-2 — don't add unprompted.
 - When the training data are refreshed, regenerate the JSON/CSV in `data/trident2/` with the `scripts/`

@@ -12,7 +12,7 @@ WORKDIR $HOME/app
 
 # Update system and install dependencies.
 RUN apt-get update && apt-get install --no-install-recommends -y \
-    build-essential
+    build-essential git
 
 COPY pyproject.toml uv.lock $HOME/app/
 COPY packages.txt $HOME/app/packages.txt
@@ -22,6 +22,11 @@ RUN apt update && apt install -y libsm6 libxext6 \
     && python -m pip install --no-cache-dir uv \
     && uv sync --frozen --no-dev \
     && rm -rf /var/lib/apt/lists/*
+
+# Bake the TRIDENT-2 prediction-reliability artifacts (~330 MB, matching the pinned
+# trident_2_reliability version) into the image so no internet is needed at run time.
+ENV TRIDENT_2_RELIABILITY_DATA=$HOME/reliability_data
+RUN uv run --frozen --no-dev python -m trident_2_reliability fetch
 
 COPY . $HOME/app/
 

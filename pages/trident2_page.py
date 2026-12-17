@@ -10,6 +10,13 @@ _transparent_draw_options = rdMolDraw2D.MolDrawOptions()
 _transparent_draw_options.clearBackground = False
 
 from src.custom_download_button import download_button
+from src.trident2.reliability import (
+    badge_columns,
+    detail_columns,
+    render_card_html,
+    style_badges,
+    to_xlsx_bytes,
+)
 from src.trident2.streamlit_inference import (
     ALL_SPECIES_GROUPS,
     CONC_UNIT_OPTIONS,
@@ -244,12 +251,36 @@ def print_trident2_predict_page():
         if not results.empty:
             with col2:
                 st.success('Predicted effect concentration(s):')
-                st.write(results.head())
+                screen_df = results.drop(columns=detail_columns(), errors='ignore')
+                has_reliability = badge_columns()[0] in screen_df.columns
+                if has_reliability:
+                    st.dataframe(style_badges(screen_df.head()), hide_index=True)
+                    st.caption(
+                        "Prediction reliability (High / Moderate / Low) is based on how well similar "
+                        "predictions were reproduced in cross-validation; it is descriptive, not a "
+                        "calibrated probability, and depends on SMILES, effect and species only. "
+                        "Scores, validation shares and experimental reference values are in the "
+                        "downloaded file."
+                    )
+                else:
+                    st.write(screen_df.head())
 
-                download_button_str = download_button(
-                    results, 'TRIDENT2_prediction_results.csv', 'Download results', pickle_it=False
-                )
-                st.markdown(download_button_str, unsafe_allow_html=True)
+                payloads = results.attrs.get('reliability_payloads', {})
+                if len(results) == 1 and payloads:
+                    with st.expander("Prediction reliability details"):
+                        st.markdown(render_card_html(next(iter(payloads.values()))), unsafe_allow_html=True)
+
+                download_col1, download_col2 = st.columns(2)
+                with download_col1:
+                    st.markdown(
+                        download_button(results, 'TRIDENT2_prediction_results.csv', 'Download results (.csv)', pickle_it=False),
+                        unsafe_allow_html=True,
+                    )
+                with download_col2:
+                    st.markdown(
+                        download_button(to_xlsx_bytes(results), 'TRIDENT2_prediction_results.xlsx', 'Download results (.xlsx)', pickle_it=False),
+                        unsafe_allow_html=True,
+                    )
 
     st.markdown(
         """

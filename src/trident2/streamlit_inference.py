@@ -28,6 +28,7 @@ from src.trident2.inference.preprocess_input import (
 from src.trident2.inference.torch_dataset import MultiModalCollator, MultiModalDataset
 from src.trident2.inference.torch_loaders import build_dataloader
 from src.trident2.utils.chem_utils import canonicalize_smiles, is_valid_smiles
+from src.trident2.reliability import assess_reliability
 
 MODEL_REPO_ID = "StyrbjornKall/TRIDENT_2"
 
@@ -225,6 +226,7 @@ def predict_toxicity(
     species_latin_name: Optional[str] = None,
     species_group: Optional[str] = None,
     batch_size: int = 32,
+    with_reliability: bool = True,
 ) -> pd.DataFrame:
     """Run TRIDENT-2 inference for a list of SMILES against one species/effect/route/lifestage/unit.
 
@@ -241,6 +243,8 @@ def predict_toxicity(
         species_latin_name: Latin name of the selected species, for display in the output.
         species_group: Eukaryotic species group of the selected species, for display in the output.
         batch_size: Inference batch size.
+        with_reliability: Append prediction-reliability columns (after the linear columns) and
+            store the per-row card payloads in ``df.attrs["reliability_payloads"]``.
 
     Returns:
         DataFrame with one row per input SMILES (original order/duplicates
@@ -284,8 +288,25 @@ def predict_toxicity(
         df[column] = np.nan
 
     valid_index = df.index[df["inference_smiles"].notna()]
+    cls_embeddings = None
+
+    def finish(frame: pd.DataFrame) -> pd.DataFrame:
+        frame.attrs["reliability_payloads"] = {}
+        if with_reliability:
+            rel_df, payloads = assess_reliability(
+                frame,
+                cls_embeddings,
+                valid_index,
+                taxid=taxid,
+                effect=effect,
+                has_training_data=get_n_obs_for_species(taxid) > 0,
+            )
+            frame = pd.concat([frame, rel_df], axis=1)
+            frame.attrs["reliability_payloads"] = payloads
+        return frame
+
     if len(valid_index) == 0:
-        return df
+        return finish(df)
 
     work_df = df.loc[valid_index].copy()
     work_df["inference_ncbi_taxid"] = taxid
@@ -326,10 +347,12 @@ def predict_toxicity(
         pin_memory=False,
     )
 
-    preds, _ = predict(model=model, dataloader=dataloader, device="cpu", return_cls_embeddings=False)
+    preds, cls_embeddings = predict(
+        model=model, dataloader=dataloader, device="cpu", return_cls_embeddings=with_reliability
+    )
 
     for endpoint, values in preds.items():
         df.loc[valid_index, f"{endpoint} log10({conc_unit})"] = values
         df.loc[valid_index, f"{endpoint} ({conc_unit})"] = 10 ** values
 
-    return df
+    return finish(df)
