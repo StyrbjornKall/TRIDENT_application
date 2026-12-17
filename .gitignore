@@ -1,5 +1,5 @@
 TRIDENT_application/
 **__pycache__
-models/TRIDENT2/**/pytorch_model.bin
+models/TRIDENT2/
 .env
 tmp

@@ -1059,6 +1059,22 @@ wheels = [
 ]
 
 [[package]]
+name = "trident-2-reliability"
+version = "1.1.0"
+source = { git = "https://github.com/StyrbjornKall/TRIDENT_2_reliability.git?rev=v1.1.0#4f76926fab2485b0bfe50cd44b2cee29389b7fed" }
+dependencies = [
+    { name = "numpy" },
+    { name = "pandas" },
+    { name = "pyarrow" },
+]
+
+[package.optional-dependencies]
+rdkit = [
+    { name = "numpy" },
+    { name = "rdkit" },
+]
+
+[[package]]
 name = "trident-application"
 version = "0.1.0"
 source = { virtual = "." }
@@ -1076,6 +1092,7 @@ dependencies = [
     { name = "streamlit" },
     { name = "torch" },
     { name = "transformers" },
+    { name = "trident-2-reliability", extra = ["rdkit"] },
     { name = "umap-learn" },
 ]
 
@@ -1094,6 +1111,7 @@ requires-dist = [
     { name = "streamlit", specifier = "==1.61.1" },
     { name = "torch", specifier = "==2.1.2" },
     { name = "transformers", specifier = "==4.36.2" },
+    { name = "trident-2-reliability", extras = ["rdkit"], git = "https://github.com/StyrbjornKall/TRIDENT_2_reliability.git?rev=v1.1.0" },
     { name = "umap-learn", specifier = "==0.5.5" },
 ]
 

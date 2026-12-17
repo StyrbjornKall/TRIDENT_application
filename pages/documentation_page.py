@@ -36,12 +36,16 @@ def print_doc_page():
         </div>
 
         ## Prediction reliability
-        Each TRIDENT-2 prediction is accompanied by a prediction reliability (High, Moderate, Low,
+        Each TRIDENT-2 prediction is accompanied by a prediction reliability (Higher, Moderate, Lower,
         or No estimate) for every endpoint. It is derived from how well the model reproduced
         measurements for the most similar chemicals, effects and species in the training data
         during cross-validation (similarity is measured in the model's CLS-embedding space).
-        High means that at least 80% of comparable validation predictions were within 5x of the
-        measured value, Low that fewer than 50% were. The levels are descriptive, not calibrated
+        Higher means that at least 80% of comparable validation predictions were within 5x of the
+        measured value, Lower that fewer than 50% were. If the exact chemical, effect and species
+        combination is in the training data, this is flagged as experimental data available, with the
+        model's error against that experimental median; because the reliability is based on held-out
+        errors it is conservative for such combinations, and a warning is shown when a Lower reliability
+        coincides with an accurate reproduction of the experimental data. The levels are descriptive, not calibrated
         probabilities. Reliability depends on the chemical, effect and species only, and is not
         estimated for species without training data. The downloaded CSV/XLSX file contains the
         reliability score, validation shares, and the experimental reference values from the

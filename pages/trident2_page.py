@@ -13,7 +13,7 @@ from src.custom_download_button import download_button
 from src.trident2.reliability import (
     badge_columns,
     detail_columns,
-    render_card_html,
+    build_card_html,
     style_badges,
     to_xlsx_bytes,
 )
@@ -255,20 +255,21 @@ def print_trident2_predict_page():
                 has_reliability = badge_columns()[0] in screen_df.columns
                 if has_reliability:
                     st.dataframe(style_badges(screen_df.head()), hide_index=True)
-                    st.caption(
-                        "Prediction reliability (High / Moderate / Low) is based on how well similar "
-                        "predictions were reproduced in cross-validation; it is descriptive, not a "
-                        "calibrated probability, and depends on SMILES, effect and species only. "
-                        "Scores, validation shares and experimental reference values are in the "
-                        "downloaded file."
-                    )
                 else:
                     st.write(screen_df.head())
 
                 payloads = results.attrs.get('reliability_payloads', {})
                 if len(results) == 1 and payloads:
                     with st.expander("Prediction reliability details"):
-                        st.markdown(render_card_html(next(iter(payloads.values()))), unsafe_allow_html=True)
+                        st.caption(
+                            """Prediction reliability (Higher / Moderate / Lower) is based on how well similar 
+                            predictions were reproduced in cross-validation; it is descriptive, not a 
+                            calibrated probability, and depends on SMILES, effect and species only. 
+                            A blue \"Experimental data available\" flag in the details card means this exact 
+                            chemical, effect and species is in the training data. Scores, validation 
+                            shares and experimental reference values are in the downloaded file."""
+                        )
+                        st.markdown(build_card_html(next(iter(payloads.values()))), unsafe_allow_html=True)
 
                 download_col1, download_col2 = st.columns(2)
                 with download_col1:
