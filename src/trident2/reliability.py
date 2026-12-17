@@ -50,7 +50,7 @@ NOT_AVAILABLE_COLOR = "#6b7280"
 RELIABILITY_DATA_DIR = os.environ.get("TRIDENT2_RELIABILITY_DIR") or None
 
 
-@st.cache_resource(show_spinner="Loading prediction-reliability index (this can take a moment)...")
+@st.cache_resource(show_spinner="Loading prediction-reliability index into memory (this can take a moment)...")
 def load_reliability_service() -> Optional["ReliabilityService"]:
     """Load the reliability service once; ``None`` if unavailable (reliability is then skipped)."""
     if ReliabilityService is None:
