@@ -16,8 +16,8 @@ from typing import Optional
 import numpy as np
 import pandas as pd
 import streamlit as st
-from rdkit import Chem
 
+from src.structure_utils import inchi_to_inchikey, smiles_to_inchi, structure_to_smiles  # noqa: F401 (re-exported)
 from src.trident2.inference.model import build_model_and_tokenizer, predict
 from src.trident2.inference.preprocess_input import (
     CONC_UNIT_ENCODING,
@@ -215,35 +215,6 @@ def get_n_obs_for_experimental_design(
     )
 
 
-def structure_to_smiles(structure):
-    """Return a SMILES for a user-supplied structure string.
-
-    Strings starting with ``InChI=`` are converted with RDKit (stereochemistry kept); anything else is
-    returned unchanged (stripped). Unconvertible InChI strings are returned unchanged so that they are
-    flagged as invalid downstream.
-    """
-    if not isinstance(structure, str):
-        return structure
-    structure = structure.strip()
-    if structure.upper().startswith("INCHI="):
-        try:
-            mol = Chem.MolFromInchi(structure)
-            if mol is not None:
-                return Chem.MolToSmiles(mol)
-        except Exception:
-            pass
-    return structure
-
-
-def _smiles_to_inchi(smiles):
-    """InChI string for a SMILES via RDKit, or NaN if it cannot be parsed/converted."""
-    try:
-        mol = Chem.MolFromSmiles(str(smiles))
-        return Chem.MolToInchi(mol) if mol is not None else np.nan
-    except Exception:
-        return np.nan
-
-
 def predict_toxicity(
     smiles_list: list[str],
     taxid: str,
@@ -294,8 +265,8 @@ def predict_toxicity(
         df.insert(0, "Input", list(smiles_list))  # keep the original InChI input next to its converted SMILES
     df["SMILES valid"] = df["SMILES"].apply(is_valid_smiles)
     # InChI/InChIKey from the user's original SMILES (keeps stereochemistry); NaN for invalid SMILES
-    df["InChI"] = df["SMILES"].apply(_smiles_to_inchi)
-    df["InChIKey"] = df["InChI"].apply(lambda x: Chem.InchiToInchiKey(x) if isinstance(x, str) else np.nan)
+    df["InChI"] = df["SMILES"].apply(smiles_to_inchi)
+    df["InChIKey"] = df["InChI"].apply(inchi_to_inchikey)
     df["inference_smiles"] = canonicalize_smiles(
         df["SMILES"].tolist(), canonical=True, isomericSmiles=False, drop_erroneous_smiles=True
     )

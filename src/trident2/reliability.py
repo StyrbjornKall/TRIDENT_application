@@ -301,15 +301,60 @@ def build_card_html(payload: dict) -> str:
     return "".join(h)
 
 
+def format_number(x, sig: int = 3) -> str:
+    """``sig`` significant figures in plain positional notation (never ``1.17e+03``)."""
+    try:
+        x = float(x)
+    except (TypeError, ValueError):
+        return "NaN"
+    if not math.isfinite(x):
+        return "NaN"
+    if x == 0:
+        return "0"
+    decimals = max(sig - 1 - math.floor(math.log10(abs(x))), 0)
+    return f"{round(x, decimals):.{decimals}f}"
+
+
+def build_prediction_cards_html(row: pd.Series, payload: Optional[dict] = None) -> str:
+    """2x2 grid with one card per endpoint (value, reliability badge, experimental-data badge) for a single prediction row."""
+    unit = _e(row.get("Concentration unit", ""))
+    cards = []
+    for ep in ENDPOINTS:
+        val = row.get(f"{ep} ({row.get('Concentration unit', '')})")
+        level = row.get(f"{ep} reliability")
+        level = level if isinstance(level, str) else NOT_AVAILABLE
+        if _missing(val) or (isinstance(val, float) and np.isnan(val)):
+            value_html = f"<span style='font-size:26px;font-weight:700;color:{_CARD_MUTED}'>&ndash;</span>"
+        else:
+            value_html = (f"<span style='font-size:26px;font-weight:700;color:{_CARD_INK}'>{format_number(val)}</span>"
+                          f"<span style='font-size:13px;color:{_CARD_MUTED};margin-left:4px'>{unit}</span>")
+        title = ""
+        if payload and level in ("Higher", "Moderate", "Lower"):
+            title = f"title='{_e(_level_definition(level, payload))}' "
+        badge = _pill(f"Prediction reliability: {level}", BADGE_COLORS.get(level, NOT_AVAILABLE_COLOR), "font-size:11px").replace("<span ", f"<span {title}", 1)
+        # Experimental-data row always sits above the reliability badge; it keeps its height when empty so badges align
+        exp = _pill("Experimental data available", EXPERIMENTAL_COLOR, "font-size:11px") if row.get(f"{ep} experimental data available") is True else ""
+        cards.append(
+            f"<div style='min-width:0;border:1px solid {_CARD_BORDER};border-radius:8px;padding:12px 14px;"
+            f"background:#fff;border-top:4px solid {BADGE_COLORS.get(level, NOT_AVAILABLE_COLOR)}'>"
+            f"<div style='font-size:13px;font-weight:700;letter-spacing:.04em;color:{_CARD_MUTED}'>{_e(ep)}</div>"
+            f"<div style='margin:6px 0 10px 0;white-space:nowrap'>{value_html}</div>"
+            f"<div style='min-height:22px;margin-bottom:4px'>{exp}</div><div>{badge}</div></div>"
+        )
+    return f"<div style='font-family:Inter,sans-serif;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:8px 0'>{''.join(cards)}</div>"
+
+
 def style_badges(df: pd.DataFrame):
-    """Pandas Styler colouring the reliability badge columns (for ``st.dataframe``)."""
+    """Pandas Styler for ``st.dataframe``: reliability badge colours + plain (non-exponent) concentration numbers."""
     cols = [c for c in badge_columns() if c in df.columns]
+    conc_cols = [c for c in df.columns if any(c.startswith(f"{ep} (") for ep in ENDPOINTS) and " log10(" not in c]
 
     def colour(v):
         bg = BADGE_COLORS.get(v, NOT_AVAILABLE_COLOR)
         return f"background-color: {bg}; color: white"
 
-    return df.style.map(colour, subset=cols)
+    styler = df.style.format(format_number, subset=conc_cols) if conc_cols else df.style
+    return styler.map(colour, subset=cols) if cols else styler
 
 
 def reliability_legend() -> pd.DataFrame:

@@ -6,6 +6,7 @@ import pandas as pd
 from rdkit.Chem import PandasTools
 
 from src.custom_download_button import download_button
+from src.structure_utils import structure_to_smiles
 from src.molecule_images import show_structure, show_structures
 from src.trident1.inference_utils.TRIDENT_for_inference import TRIDENT_for_inference
 from src.trident1.inference_utils.pytorch_data_utils import check_training_data, check_closest_chemical, check_valid_smiles, check_valid_chemistry
@@ -92,7 +93,7 @@ def print_trident1_predict_page():
         if st.session_state.batch:
             subcol1, subcol2 = st.columns([3,1], vertical_alignment='bottom')
             with subcol1:
-                file_up = st.file_uploader("Batch entry prediction. Ensure that isomeric information is provided in the SMILES to get the best possible performance. Upload list of SMILES:", type=["csv", 'txt','xlsx'], help='''
+                file_up = st.file_uploader("Batch entry prediction. Ensure that isomeric information is provided in the SMILES (or use InChI) to get the best possible performance. Upload list of SMILES or InChI:", type=["csv", 'txt','xlsx'], help='''
                     .txt: file should be tab delimited\n
                     .csv: file should be comma delimited\n
                     .xlsx: file should be in excel format
@@ -116,7 +117,7 @@ def print_trident1_predict_page():
                 st.markdown('**Showing first 5 rows:**\n')
                 st.write(data.head())
                 st.markdown('''**Showing first 6 structures (generated using prettymolecule):**\n''')
-                show_structures(data.iloc[:6].SMILES.tolist())
+                show_structures([structure_to_smiles(x) for x in data.iloc[:6].SMILES.tolist()])
 
             with st.container(key="predict-btn-batch"):
                 predict_clicked = st.button("Predict")
@@ -191,19 +192,19 @@ def print_trident1_predict_page():
             with subcol1:
                 text_input_holder = st.empty()
                 single_input_smiles = text_input_holder.text_input(
-                "Single entry prediction. Ensure that isomeric information is provided in the SMILES to get the best possible performance. Input SMILES below:",
+                "Single entry prediction. Ensure that isomeric information is provided in the SMILES (or use InChI) to get the best possible performance. Input SMILES or InChI below:",
                 st.session_state.example_mol,
                 )
             with subcol2:
                 if st.button('Generate example'):
                     get_example_mol()
                     single_input_smiles = text_input_holder.text_input(
-                    "Single entry prediction. Ensure that isomeric information is provided in the SMILES to get the best possible performance. Input SMILES below:",
+                    "Single entry prediction. Ensure that isomeric information is provided in the SMILES (or use InChI) to get the best possible performance. Input SMILES or InChI below:",
                     st.session_state.example_mol
                     )
             
             st.markdown('''Structure (generated using prettymolecule):\n''')
-            show_structure(single_input_smiles)
+            show_structure(structure_to_smiles(single_input_smiles))
 
             with st.container(key="predict-btn-single"):
                 predict_clicked = st.button("Predict")
@@ -231,7 +232,7 @@ def print_trident1_predict_page():
         if results.empty == False:
             with col2:                
                 st.success('Predicted effect concentration(s):')
-                st.write(results.drop(columns=['CLS_embeddings']).head())
+                st.write(results.drop(columns=['CLS_embeddings', 'InChI', 'InChIKey'], errors='ignore').head())
 
                 if st.session_state.return_cls_embeddings:
                     download_button_str = download_button(results, 'TRIDENT_prediction_results.csv', 'Download results', pickle_it=False)

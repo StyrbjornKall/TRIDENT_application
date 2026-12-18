@@ -10,6 +10,7 @@ from src.trident2.reliability import (
     badge_columns,
     detail_columns,
     build_card_html,
+    build_prediction_cards_html,
     style_badges,
     to_xlsx_bytes,
 )
@@ -133,6 +134,7 @@ def print_trident2_predict_page():
     duration_for_model = duration_choice
 
     results = pd.DataFrame()
+    cards_col = None  # set in the single-SMILES layout
 
     with col2:
         st.markdown('# Predict chemical ecotoxicity with TRIDENT-2')
@@ -209,11 +211,14 @@ def print_trident2_predict_page():
                         st.session_state.trident2_example_mol,
                     )
 
-            st.markdown('''Structure (generated using prettymolecule):\n''')
-            show_structure(structure_to_smiles(single_input_smiles))
+            # Structure + Predict on the left, prediction cards (2x2) on the right
+            structure_col, cards_col = st.columns(2)
+            with structure_col:
+                st.markdown('''Structure (generated using prettymolecule):\n''')
+                show_structure(structure_to_smiles(single_input_smiles))
 
-            with st.container(key="predict-btn-t2-single"):
-                predict_clicked = st.button("Predict", key='trident2_predict_single')
+                with st.container(key="predict-btn-t2-single"):
+                    predict_clicked = st.button("Predict", key='trident2_predict_single')
             if predict_clicked:
                 with st.spinner(text='Inference in Progress...'):
                     results = predict_toxicity(
@@ -231,14 +236,18 @@ def print_trident2_predict_page():
 
         if not results.empty:
             with col2:
-                st.success('Predicted effect concentration(s):')
                 screen_df = results.drop(columns=detail_columns(), errors='ignore')
                 screen_df = screen_df.drop(columns=[c for c in screen_df.columns if ' log10(' in c] + ['inference_smiles', 'InChI', 'InChIKey'], errors='ignore')
-                has_reliability = badge_columns()[0] in screen_df.columns
-                if has_reliability:
-                    st.dataframe(style_badges(screen_df.head()), hide_index=True)
-                else:
-                    st.write(screen_df.head())
+                payloads = results.attrs.get('reliability_payloads', {})
+                if len(results) == 1 and cards_col is not None:
+                    # Single SMILES: quick-look cards in the column right of the structure
+                    with cards_col:
+                        st.markdown(
+                            build_prediction_cards_html(results.iloc[0], next(iter(payloads.values()), None)),
+                            unsafe_allow_html=True,
+                        )
+
+                st.dataframe(style_badges(screen_df.head()), hide_index=True)
 
                 st.markdown(
                     download_button(results, 'TRIDENT2_prediction_results.csv', 'Download results (.csv)', pickle_it=False, line_break=False)
@@ -247,7 +256,6 @@ def print_trident2_predict_page():
                     unsafe_allow_html=True,
                     )
 
-                payloads = results.attrs.get('reliability_payloads', {})
                 if len(results) == 1 and payloads:
                     with st.expander("Prediction reliability details"):
                         st.caption(

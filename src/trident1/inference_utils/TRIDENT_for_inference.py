@@ -5,6 +5,7 @@ from transformers import AutoModel, AutoTokenizer
 import pandas as pd
 import numpy as np
 
+from src.structure_utils import normalise_structure_column
 from src.trident1.inference_utils.model_utils import DNN_module, TRIDENT
 from src.trident1.inference_utils.pytorch_data_utils import PreProcessDataForInference, BuildInferenceDataLoaderAndDataset
 from tqdm import tqdm
@@ -116,6 +117,9 @@ class TRIDENT_for_inference:
                 SMILES.rename(columns={'Smiles': 'SMILES'}, inplace=True)
         elif isinstance(SMILES, list):
             SMILES = pd.DataFrame(SMILES, columns=['SMILES'])
+
+        # Accept InChI as input (converted to SMILES) and add InChI/InChIKey output columns
+        SMILES = normalise_structure_column(SMILES)
 
         SMILES['exposure_duration log10(h)'] = np.log10(exposure_duration)
         SMILES['endpoint'] = endpoint
