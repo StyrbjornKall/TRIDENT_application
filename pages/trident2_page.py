@@ -2,14 +2,10 @@ import random
 
 import pandas as pd
 import streamlit as st
-from rdkit import Chem
-from rdkit.Chem import Draw
-from rdkit.Chem.Draw import rdMolDraw2D
 
-_transparent_draw_options = rdMolDraw2D.MolDrawOptions()
-_transparent_draw_options.clearBackground = False
 
 from src.custom_download_button import download_button
+from src.molecule_images import show_structure, show_structures
 from src.trident2.reliability import (
     badge_columns,
     detail_columns,
@@ -174,16 +170,8 @@ def print_trident2_predict_page():
             if not data.empty:
                 st.markdown('**Showing first 5 rows:**\n')
                 st.write(data.head())
-                mols = [Chem.MolFromSmiles(smiles) for smiles in data.iloc[:6].SMILES.tolist()]
-                try:
-                    img = Draw.MolsToGridImage(mols, legends=(data.iloc[:6].SMILES.tolist()), drawOptions=_transparent_draw_options, returnPNG=True)
-                except Exception:
-                    img = None
-                st.markdown('''**Showing first 6 structures (generated using RDKit):**\n''')
-                if img is not None:
-                    st.image(img)
-                else:
-                    st.error("Not chemically valid", icon=":material/error:")
+                st.markdown('''**Showing first 6 structures (generated using prettymolecule):**\n''')
+                show_structures(data.iloc[:6].SMILES.tolist())
 
             with st.container(key="predict-btn-t2-batch"):
                 predict_clicked = st.button("Predict", key='trident2_predict_batch')
@@ -220,16 +208,8 @@ def print_trident2_predict_page():
                         st.session_state.trident2_example_mol,
                     )
 
-            mols = [Chem.MolFromSmiles(single_input_smiles)]
-            try:
-                img = Draw.MolsToGridImage(mols, legends=([single_input_smiles]), drawOptions=_transparent_draw_options, returnPNG=True)
-            except Exception:
-                img = None
-            st.markdown('''Structure (generated using RDKit):\n''')
-            if (img is not None) and ('*' not in single_input_smiles):
-                st.image(img)
-            else:
-                st.error("Not chemically valid", icon=":material/error:")
+            st.markdown('''Structure (generated using prettymolecule):\n''')
+            show_structure(single_input_smiles)
 
             with st.container(key="predict-btn-t2-single"):
                 predict_clicked = st.button("Predict", key='trident2_predict_single')
@@ -252,6 +232,7 @@ def print_trident2_predict_page():
             with col2:
                 st.success('Predicted effect concentration(s):')
                 screen_df = results.drop(columns=detail_columns(), errors='ignore')
+                screen_df = screen_df.drop(columns=[c for c in screen_df.columns if ' log10(' in c] + ['inference_smiles'], errors='ignore')
                 has_reliability = badge_columns()[0] in screen_df.columns
                 if has_reliability:
                     st.dataframe(style_badges(screen_df.head()), hide_index=True)
@@ -259,7 +240,7 @@ def print_trident2_predict_page():
                     st.write(screen_df.head())
 
                 st.markdown(
-                    download_button(results, 'TRIDENT2_prediction_results.csv', 'Download results (.csv)', pickle_it=False)
+                    download_button(results, 'TRIDENT2_prediction_results.csv', 'Download results (.csv)', pickle_it=False, line_break=False)
                     + " "
                     + download_button(to_xlsx_bytes(results), 'TRIDENT2_prediction_results.xlsx', 'Download results (.xlsx)', pickle_it=False),
                     unsafe_allow_html=True,

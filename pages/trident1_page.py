@@ -3,14 +3,10 @@ import io
 import numpy as np
 import random
 import pandas as pd
-from rdkit import Chem
-from rdkit.Chem import Draw
 from rdkit.Chem import PandasTools
-from rdkit.Chem.Draw import rdMolDraw2D
 
-_transparent_draw_options = rdMolDraw2D.MolDrawOptions()
-_transparent_draw_options.clearBackground = False
 from src.custom_download_button import download_button
+from src.molecule_images import show_structure, show_structures
 from src.trident1.inference_utils.TRIDENT_for_inference import TRIDENT_for_inference
 from src.trident1.inference_utils.pytorch_data_utils import check_training_data, check_closest_chemical, check_valid_smiles, check_valid_chemistry
 from src.trident1.inference_utils.plots_for_space import PlotPCA_CLSProjection, PlotUMAP_CLSProjection
@@ -119,16 +115,8 @@ def print_trident1_predict_page():
             if not data.empty:
                 st.markdown('**Showing first 5 rows:**\n')
                 st.write(data.head())
-                mols = [Chem.MolFromSmiles(smiles) for smiles in data.iloc[:6].SMILES.tolist()]
-                try:
-                    img = Draw.MolsToGridImage(mols, legends=(data.iloc[:6].SMILES.tolist()), drawOptions=_transparent_draw_options, returnPNG=True)
-                except:
-                    img = None
-                st.markdown('''**Showing first 6 structures (generated using RDKit):**\n''')
-                if img is not None:
-                    st.image(img)
-                else:
-                    st.error("Not chemically valid", icon=":material/error:")
+                st.markdown('''**Showing first 6 structures (generated using prettymolecule):**\n''')
+                show_structures(data.iloc[:6].SMILES.tolist())
 
             with st.container(key="predict-btn-batch"):
                 predict_clicked = st.button("Predict")
@@ -214,16 +202,8 @@ def print_trident1_predict_page():
                     st.session_state.example_mol
                     )
             
-            mols = [Chem.MolFromSmiles(single_input_smiles)]
-            try:
-                img = Draw.MolsToGridImage(mols,legends=([single_input_smiles]), drawOptions=_transparent_draw_options, returnPNG=True)
-            except:
-                img = None
-            st.markdown('''Structure (generated using RDKit):\n''')
-            if (img is not None) and ('*' not in single_input_smiles):
-                st.image(img)
-            else:
-                st.error("Not chemically valid", icon=":material/error:")
+            st.markdown('''Structure (generated using prettymolecule):\n''')
+            show_structure(single_input_smiles)
 
             with st.container(key="predict-btn-single"):
                 predict_clicked = st.button("Predict")

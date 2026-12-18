@@ -207,6 +207,10 @@ def _fold(log10_error) -> str:
     return "&ndash;" if _missing(log10_error) else f"{10 ** float(log10_error):.3g}&times;"
 
 
+def _err(log10_error) -> str:
+    return "&ndash;" if _missing(log10_error) else f"{log10_error:.2f} ({10 ** log10_error:.1f}&times;)"
+
+
 def _pct(v) -> str:
     return "&ndash;" if _missing(v) else f"{v:.1%}"
 
@@ -230,13 +234,15 @@ def _level_definition(level: str, payload: dict) -> str:
 
 def _decile_table_html(entry: dict, tiers: dict) -> str:
     g, b = f"{tiers['low_fold_change_error_threshold']:g}", f"{tiers['high_fold_change_error_threshold']:g}"
-    head = ["Decile", "Median error", f"Within {g}&times;", f"{g}&ndash;{b}&times;", f"&gt;{b}&times;", "Reliability"]
+    head = ["Decile", "Median error", "Error IQR (25&ndash;75%)", "Mean error", f"Within {g}&times;", f"{g}&ndash;{b}&times;", f"&gt;{b}&times;", "Reliability"]
     rows = ["<tr>" + "".join(f"<th style='{_TD};font-weight:600'>{h}</th>" for h in head) + "</tr>"]
     for d in entry["deciles"]:
         mine = d["is_query"]
         style = f"background:{_CARD_SURFACE};font-weight:600;" if mine else ""
         label = f"{d['decile']}{' &larr; this prediction' if mine else ''}"
-        cells = [label, _fold(d["median"]), _pct(d["within"]), _pct(d["mid"]), _pct(d["beyond"])]
+        p25, p75 = d.get("p25"), d.get("p75")
+        iqr = "&ndash;" if _missing(p25) or _missing(p75) else f"{p25:.2f}&ndash;{p75:.2f} ({10 ** p25:.1f}&ndash;{10 ** p75:.1f}&times;)"
+        cells = [label, _err(d["median"]), iqr, _err(d.get("mean")), _pct(d["within"]), _pct(d["mid"]), _pct(d["beyond"])]
         rows.append(f"<tr style='{style}'>" + "".join(f"<td style='{_TD}'>{c}</td>" for c in cells)
                     + f"<td style='{_TD};color:{BADGE_COLORS.get(d['reliability'], _CARD_MUTED)}'>{_e(d['reliability'])}</td></tr>")
     return f"<table style='border-collapse:collapse;font-size:12px;margin:6px 0;color:{_CARD_INK}'>" + "".join(rows) + "</table>"
@@ -267,7 +273,7 @@ def _endpoint_block_html(en: dict, payload: dict) -> str:
             parts.append(f"The model reproduces the experimental median within {_fold(exact['train_error_log10'])}.")
         if not _missing(exact.get("error_log10")):
             parts.append(f"When this combination was held out in validation, the model's error was {_fold(exact['error_log10'])}.")
-        parts.append("The reliability is based on held-out errors, so it is conservative for combinations in the training data.")
+        parts.append("The reliability is based on held-out errors, so it is, in general, conservative for combinations in the training data.")
         h.append(f"<div style='{muted};font-size:14px;margin-top:6px'>{' '.join(parts)}</div>")
     if en.get("check_source"):
         h.append("<div style='background:#EBCB8B33;border-left:3px solid #D08770;padding:4px 8px;margin-top:6px;font-size:12px'>"

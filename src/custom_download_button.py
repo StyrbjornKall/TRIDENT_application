@@ -10,7 +10,7 @@ import streamlit as st
 import pandas as pd
 
 
-def download_button(object_to_download, download_filename, button_text, pickle_it=False):
+def download_button(object_to_download, download_filename, button_text, pickle_it=False, line_break=True):
     """
     Generates a link to download the given object_to_download.
     Params:
@@ -21,6 +21,7 @@ def download_button(object_to_download, download_filename, button_text, pickle_i
     link.
     button_text (str): Text to display on download button (e.g. 'click here to download file')
     pickle_it (bool): If True, pickle file.
+    line_break (bool): Append a line break after the button; pass False to place buttons side by side.
     Returns:
     -------
     (str): the anchor tag to download object_to_download
@@ -88,6 +89,6 @@ def download_button(object_to_download, download_filename, button_text, pickle_i
                 }}
         </style> """
 
-    dl_link = custom_css + f'<a download="{download_filename}" id="{button_id}" href="data:file/txt;base64,{b64}">{button_text}</a><br></br>'
+    dl_link = custom_css + f'<a download="{download_filename}" id="{button_id}" href="data:file/txt;base64,{b64}">{button_text}</a>' + ('<br></br>' if line_break else '')
 
     return dl_link
