@@ -22,6 +22,7 @@ from src.trident2.streamlit_inference import (
     get_valid_route_options_for_species_and_lifestage,
     load_species_options,
     predict_toxicity,
+    structure_to_smiles,
 )
 
 example_mols = [
@@ -145,7 +146,7 @@ def print_trident2_predict_page():
             with subcol1:
                 file_up = st.file_uploader(
                     "Batch entry prediction. Ensure that isomeric information is provided in the "
-                    "SMILES to get the best possible performance. Upload list of SMILES:",
+                    "SMILES (or use InChI) to get the best possible performance. Upload list of SMILES or InChI:",
                     type=["csv", "txt", "xlsx"],
                     help='''
                     .txt: file should be tab delimited\n
@@ -171,7 +172,7 @@ def print_trident2_predict_page():
                 st.markdown('**Showing first 5 rows:**\n')
                 st.write(data.head())
                 st.markdown('''**Showing first 6 structures (generated using prettymolecule):**\n''')
-                show_structures(data.iloc[:6].SMILES.tolist())
+                show_structures([structure_to_smiles(x) for x in data.iloc[:6].SMILES.tolist()])
 
             with st.container(key="predict-btn-t2-batch"):
                 predict_clicked = st.button("Predict", key='trident2_predict_batch')
@@ -196,7 +197,7 @@ def print_trident2_predict_page():
                 text_input_holder = st.empty()
                 single_input_smiles = text_input_holder.text_input(
                     "Single entry prediction. Ensure that isomeric information is provided in the "
-                    "SMILES to get the best possible performance. Input SMILES below:",
+                    "SMILES (or use InChI) to get the best possible performance. Input SMILES or InChI below:",
                     st.session_state.trident2_example_mol,
                 )
             with subcol2:
@@ -204,12 +205,12 @@ def print_trident2_predict_page():
                     get_example_mol()
                     single_input_smiles = text_input_holder.text_input(
                         "Single entry prediction. Ensure that isomeric information is provided in the "
-                        "SMILES to get the best possible performance. Input SMILES below:",
+                        "SMILES (or use InChI) to get the best possible performance. Input SMILES or InChI below:",
                         st.session_state.trident2_example_mol,
                     )
 
             st.markdown('''Structure (generated using prettymolecule):\n''')
-            show_structure(single_input_smiles)
+            show_structure(structure_to_smiles(single_input_smiles))
 
             with st.container(key="predict-btn-t2-single"):
                 predict_clicked = st.button("Predict", key='trident2_predict_single')
@@ -232,7 +233,7 @@ def print_trident2_predict_page():
             with col2:
                 st.success('Predicted effect concentration(s):')
                 screen_df = results.drop(columns=detail_columns(), errors='ignore')
-                screen_df = screen_df.drop(columns=[c for c in screen_df.columns if ' log10(' in c] + ['inference_smiles'], errors='ignore')
+                screen_df = screen_df.drop(columns=[c for c in screen_df.columns if ' log10(' in c] + ['inference_smiles', 'InChI', 'InChIKey'], errors='ignore')
                 has_reliability = badge_columns()[0] in screen_df.columns
                 if has_reliability:
                     st.dataframe(style_badges(screen_df.head()), hide_index=True)
