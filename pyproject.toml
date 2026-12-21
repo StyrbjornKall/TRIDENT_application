@@ -20,7 +20,6 @@ dependencies = [
     "httpx==0.28.1",
     "python-dotenv==1.0.1",
     "TRIDENT_2_reliability[rdkit] @ git+https://github.com/StyrbjornKall/TRIDENT_2_reliability.git@v1.1.0",
-    "prettymolecule @ git+https://github.com/StyrbjornKall/prettymolecule.git@d176798dc35b5709e86f12b83532a85cb594a441",
 ]
 
 [tool.uv]

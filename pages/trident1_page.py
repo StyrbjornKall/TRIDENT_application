@@ -8,6 +8,7 @@ from rdkit.Chem import PandasTools
 from src.custom_download_button import download_button
 from src.structure_utils import structure_to_smiles
 from src.molecule_images import show_structure, show_structures
+from src.trident1.prediction_card import build_trident1_card_html
 from src.trident1.inference_utils.TRIDENT_for_inference import TRIDENT_for_inference
 from src.trident1.inference_utils.pytorch_data_utils import check_training_data, check_closest_chemical, check_valid_smiles, check_valid_chemistry
 from src.trident1.inference_utils.plots_for_space import PlotPCA_CLSProjection, PlotUMAP_CLSProjection
@@ -87,6 +88,7 @@ def print_trident1_predict_page():
     )
     
     results = pd.DataFrame()
+    cards_col = None  # set in the single-SMILES layout
 
     with col2:
         st.markdown('# Predict chemical ecotoxicity')
@@ -116,7 +118,6 @@ def print_trident1_predict_page():
             if not data.empty:
                 st.markdown('**Showing first 5 rows:**\n')
                 st.write(data.head())
-                st.markdown('''**Showing first 6 structures (generated using prettymolecule):**\n''')
                 show_structures([structure_to_smiles(x) for x in data.iloc[:6].SMILES.tolist()])
 
             with st.container(key="predict-btn-batch"):
@@ -203,11 +204,13 @@ def print_trident1_predict_page():
                     st.session_state.example_mol
                     )
             
-            st.markdown('''Structure (generated using prettymolecule):\n''')
-            show_structure(structure_to_smiles(single_input_smiles))
+            # Structure + Predict on the left, prediction card on the right
+            structure_col, cards_col = st.columns(2)
+            with structure_col:
+                show_structure(structure_to_smiles(single_input_smiles))
 
-            with st.container(key="predict-btn-single"):
-                predict_clicked = st.button("Predict")
+                with st.container(key="predict-btn-single"):
+                    predict_clicked = st.button("Predict")
             if predict_clicked:
                 data = pd.DataFrame()
                 data['SMILES'] = [single_input_smiles]
@@ -231,6 +234,9 @@ def print_trident1_predict_page():
                         
         if results.empty == False:
             with col2:                
+                if len(results) == 1 and cards_col is not None:
+                    with cards_col:
+                        st.markdown(build_trident1_card_html(results.iloc[0], prediction_endpoint), unsafe_allow_html=True)
                 st.success('Predicted effect concentration(s):')
                 st.write(results.drop(columns=['CLS_embeddings', 'InChI', 'InChIKey'], errors='ignore').head())
 

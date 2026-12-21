@@ -173,7 +173,6 @@ def print_trident2_predict_page():
             if not data.empty:
                 st.markdown('**Showing first 5 rows:**\n')
                 st.write(data.head())
-                st.markdown('''**Showing first 6 structures (generated using prettymolecule):**\n''')
                 show_structures([structure_to_smiles(x) for x in data.iloc[:6].SMILES.tolist()])
 
             with st.container(key="predict-btn-t2-batch"):
@@ -214,7 +213,6 @@ def print_trident2_predict_page():
             # Structure + Predict on the left, prediction cards (2x2) on the right
             structure_col, cards_col = st.columns(2)
             with structure_col:
-                st.markdown('''Structure (generated using prettymolecule):\n''')
                 show_structure(structure_to_smiles(single_input_smiles))
 
                 with st.container(key="predict-btn-t2-single"):

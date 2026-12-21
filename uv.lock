@@ -587,15 +587,6 @@ wheels = [
 ]
 
 [[package]]
-name = "prettymolecule"
-version = "0.1.0"
-source = { git = "https://github.com/StyrbjornKall/prettymolecule.git?rev=d176798dc35b5709e86f12b83532a85cb594a441#d176798dc35b5709e86f12b83532a85cb594a441" }
-dependencies = [
-    { name = "numpy" },
-    { name = "rdkit" },
-]
-
-[[package]]
 name = "protobuf"
 version = "6.33.6"
 source = { registry = "https://pypi.org/simple" }
@@ -1094,7 +1085,6 @@ dependencies = [
     { name = "openpyxl" },
     { name = "pandas" },
     { name = "plotly" },
-    { name = "prettymolecule" },
     { name = "python-dotenv" },
     { name = "rdkit" },
     { name = "scikit-learn" },
@@ -1114,7 +1104,6 @@ requires-dist = [
     { name = "openpyxl", specifier = "==3.1.2" },
     { name = "pandas", specifier = "==2.1.4" },
     { name = "plotly", specifier = "==5.18.0" },
-    { name = "prettymolecule", git = "https://github.com/StyrbjornKall/prettymolecule.git?rev=d176798dc35b5709e86f12b83532a85cb594a441" },
     { name = "python-dotenv", specifier = "==1.0.1" },
     { name = "rdkit", specifier = "==2022.3.5" },
     { name = "scikit-learn", specifier = "==1.3.2" },
